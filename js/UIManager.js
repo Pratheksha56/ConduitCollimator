@@ -148,7 +148,7 @@ export class UIManager {
 
     if (this.statusHintEl) {
       if (screenId === ScreenId.PLAYING) {
-        this.statusHintEl.textContent = 'WASD / Arrow Keys to Move • Space or Esc to Pause';
+        this.statusHintEl.textContent = 'WASD/Arrows: Move • Mouse: Aim / Drag Collimator • Wheel: Beam Width • Esc: Pause';
       } else if (screenId === ScreenId.PAUSED) {
         this.statusHintEl.textContent = 'Paused • Resume or return to Main Menu';
       } else {

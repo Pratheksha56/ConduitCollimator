@@ -1,5 +1,5 @@
+import { Collimator } from './Collimator.js';
 import { CONFIG } from './config.js';
-import { Entity } from './Entity.js';
 import { Environment } from './Environment.js';
 import { InputManager } from './InputManager.js';
 import { LEVELS } from './levels.js';
@@ -12,56 +12,6 @@ export const GameState = Object.freeze({
   RUNNING: 'RUNNING',
   PAUSED: 'PAUSED',
 });
-
-/**
- * Placeholder entity to verify the game loop and rendering pipeline.
- */
-class TestBeacon extends Entity {
-  constructor(x, y) {
-    super(x, y);
-    this.time = 0;
-  }
-
-  update(dt) {
-    this.time += dt;
-  }
-
-  render(ctx) {
-    const pulse = 1 + Math.sin(this.time * 2.5) * 0.12;
-    const radius = 28 * pulse;
-
-    ctx.save();
-    ctx.translate(this.x, this.y);
-
-    // Outer glow ring
-    ctx.beginPath();
-    ctx.arc(0, 0, radius + 12, 0, Math.PI * 2);
-    ctx.strokeStyle = CONFIG.colors.beamGlow;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Core circle
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
-    ctx.fill();
-    ctx.strokeStyle = CONFIG.colors.beam;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    // Center crosshair
-    ctx.beginPath();
-    ctx.moveTo(-10, 0);
-    ctx.lineTo(10, 0);
-    ctx.moveTo(0, -10);
-    ctx.lineTo(0, 10);
-    ctx.strokeStyle = CONFIG.colors.text;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.restore();
-  }
-}
 
 export class Game {
   /**
@@ -112,8 +62,28 @@ export class Game {
     window.addEventListener('resize', this._onResize);
     this.input.attach();
     this.input.on('keydown', this._onKeyDown);
+    this.input.on('pointerdown', (pointer) => {
+      if (this.state === GameState.RUNNING) {
+        this.collimator?.handlePointerDown(pointer);
+      }
+    });
+    this.input.on('pointermove', (pointer) => {
+      if (this.state === GameState.RUNNING) {
+        this.collimator?.handlePointerMove(pointer, this.environment.bounds);
+      }
+    });
+    this.input.on('pointerup', () => {
+      this.collimator?.handlePointerUp();
+    });
+    this.input.on('wheel', ({ deltaY }) => {
+      if (this.state === GameState.RUNNING) {
+        const step = deltaY < 0 ? 4 : -4;
+        this.collimator?.adjustBeamWidth(step);
+      }
+    });
 
-    this.addEntity(new TestBeacon(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2));
+    this.collimator = new Collimator(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2);
+    this.addEntity(this.collimator);
     this.player = new PlayerVehicle(178, CONFIG.logicalHeight / 2);
     this.addEntity(this.player);
     this.returnToMenu();
@@ -122,6 +92,7 @@ export class Game {
   startLevel(levelId) {
     const level = LEVELS.find((l) => l.id === levelId) || LEVELS[0];
     this.currentLevel = level;
+    this.collimator?.reset(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2);
     this.player?.reset(178, CONFIG.logicalHeight / 2);
     this.ui.setActiveLevel(level);
     this.ui.showScreen(ScreenId.PLAYING);
@@ -220,6 +191,12 @@ export class Game {
         if (this.state === GameState.RUNNING) {
           entity.update(dt, this.input, this.environment.bounds);
         }
+      } else if (entity === this.collimator) {
+        entity.update(
+          dt,
+          this.state === GameState.RUNNING ? this.input : null,
+          this.environment.bounds
+        );
       } else {
         entity.update(dt);
       }
@@ -229,7 +206,10 @@ export class Game {
   render() {
     this.renderer.beginFrame();
     this.renderer.drawEnvironment(this.environment);
-    this.renderer.drawEntities(this.entities);
+    this.collimator?.render(this.renderer.ctx, this.environment.bounds);
+    if (this.player?.visible) {
+      this.player.render(this.renderer.ctx);
+    }
     if (this.state === GameState.RUNNING) {
       this.renderer.drawDebugReticle(this.input.pointer);
     }

@@ -14,6 +14,7 @@ export class InputManager {
     this._onPointerDown = this._handlePointerDown.bind(this);
     this._onPointerUp = this._handlePointerUp.bind(this);
     this._onPointerLeave = this._handlePointerLeave.bind(this);
+    this._onWheel = this._handleWheel.bind(this);
     this._listeners = new Map();
   }
 
@@ -24,6 +25,7 @@ export class InputManager {
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
     window.addEventListener('pointerup', this._onPointerUp);
     this.canvas.addEventListener('pointerleave', this._onPointerLeave);
+    this.canvas.addEventListener('wheel', this._onWheel, { passive: false });
   }
 
   detach() {
@@ -33,6 +35,7 @@ export class InputManager {
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     window.removeEventListener('pointerup', this._onPointerUp);
     this.canvas.removeEventListener('pointerleave', this._onPointerLeave);
+    this.canvas.removeEventListener('wheel', this._onWheel);
   }
 
   on(event, handler) {
@@ -94,5 +97,10 @@ export class InputManager {
 
   _handlePointerLeave() {
     this.pointer.inside = false;
+  }
+
+  _handleWheel(e) {
+    e.preventDefault();
+    this._emit('wheel', { deltaY: e.deltaY, deltaX: e.deltaX });
   }
 }
