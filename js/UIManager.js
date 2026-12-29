@@ -181,12 +181,28 @@ export class UIManager {
     }
   }
 
-  showLevelComplete({ level, score, tokensCollected, tokensTotal, energy, hasNextLevel }) {
+  showLevelComplete({
+    level,
+    score,
+    timeBonus,
+    energyBonus,
+    elapsedSeconds,
+    grade,
+    tokensCollected,
+    tokensTotal,
+    energy,
+    hasNextLevel,
+  }) {
     if (this.completeSummaryEl) {
-      this.completeSummaryEl.textContent = `Sector ${String(level.id).padStart(2, '0')} (${level.name}) energized.`;
+      this.completeSummaryEl.textContent = `Sector ${String(level.id).padStart(2, '0')} (${level.name}) • Grade: ${grade}`;
     }
     if (this.completeStatsEl) {
-      this.completeStatsEl.textContent = `Score: ${score}  •  Tokens: ${tokensCollected}/${tokensTotal}  •  Energy: ${Math.round(energy)}%`;
+      const mins = Math.floor(elapsedSeconds / 60);
+      const secs = Math.floor(elapsedSeconds % 60);
+      const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      this.completeStatsEl.textContent =
+        `Final Score: ${score}  •  Time: ${timeStr} (+${timeBonus})  •  ` +
+        `Tokens: ${tokensCollected}/${tokensTotal}  •  Energy: ${Math.round(energy)}% (+${energyBonus})`;
     }
     if (this.nextLevelBtn) {
       this.nextLevelBtn.classList.toggle('is-hidden', !hasNextLevel);

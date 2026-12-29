@@ -49,6 +49,7 @@ export class Game {
     this._fps = 0;
 
     this._stateEl = document.getElementById('stat-state');
+    this._timeEl = document.getElementById('stat-time');
     this._targetsEl = document.getElementById('stat-targets');
     this._tokensEl = document.getElementById('stat-tokens');
     this._scoreEl = document.getElementById('stat-score');
@@ -60,6 +61,7 @@ export class Game {
     this.hazards = new HazardSystem();
     this.score = 0;
     this.energy = 100;
+    this.levelTime = 0;
     this.progress = this._loadProgress();
 
     this._onResize = () => this.renderer.resize();
@@ -188,6 +190,17 @@ export class Game {
     if (index < 0 || index >= this.collimators.length) return;
     this.activeCollimatorIndex = index;
     this.collimator = this.collimators[index];
+  }
+
+  _updateTimeHud() {
+    if (!this._timeEl) return;
+    if (this.state === GameState.MENU) {
+      this._timeEl.textContent = '';
+      return;
+    }
+    const mins = Math.floor(this.levelTime / 60);
+    const secs = Math.floor(this.levelTime % 60);
+    this._timeEl.textContent = `TIME ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }
 
   _updateEnergyHud() {
@@ -340,6 +353,7 @@ export class Game {
     this.player?.reset(178, CONFIG.logicalHeight / 2);
     this.score = 0;
     this.energy = 100;
+    this.levelTime = 0;
     this.progress = this._loadProgress();
     this._spawnTargetsForLevel(level.id);
     this._spawnObstaclesForLevel(level.id);
@@ -351,6 +365,7 @@ export class Game {
     this._updateTargetsHud();
     this._updateTokensHud();
     this._updateEnergyHud();
+    this._updateTimeHud();
   }
 
   pause() {
@@ -379,6 +394,23 @@ export class Game {
     this._setState(GameState.COMPLETE);
     this.collimator?.beam.release();
 
+    // Calculate time-based & energy-based performance bonuses
+    const parTime = 45 + this.currentLevel.id * 15;
+    const timeBonus = Math.max(0, Math.round((parTime - this.levelTime) * 10));
+    const energyBonus = Math.round(this.energy * 5);
+    this.score += timeBonus + energyBonus;
+
+    const tokensCollected = this.tokens.filter((t) => t.collected).length;
+    const tokenRatio = this.tokens.length ? tokensCollected / this.tokens.length : 1;
+    const grade =
+      this.energy >= 80 && tokenRatio >= 0.8 && this.levelTime <= parTime
+        ? 'S'
+        : this.energy >= 60 && tokenRatio >= 0.5
+          ? 'A'
+          : this.energy >= 40
+            ? 'B'
+            : 'C';
+
     // Record completion & unlock next level (up to 5 playable levels)
     const id = this.currentLevel.id;
     if (!this.progress.completedLevels.includes(id)) {
@@ -393,12 +425,16 @@ export class Game {
     }
     this._saveProgress();
     this.ui.setProgress(this.progress);
+    this._updateTokensHud();
 
-    const tokensCollected = this.tokens.filter((t) => t.collected).length;
     const hasNextLevel = LEVELS.some((l) => l.id === this.currentLevel.id + 1);
     this.ui.showLevelComplete({
       level: this.currentLevel,
       score: this.score,
+      timeBonus,
+      energyBonus,
+      elapsedSeconds: this.levelTime,
+      grade,
       tokensCollected,
       tokensTotal: this.tokens.length,
       energy: this.energy,
@@ -492,6 +528,8 @@ export class Game {
     this.environment.update(dt);
 
     if (this.state === GameState.RUNNING) {
+      this.levelTime += dt;
+      this._updateTimeHud();
       for (const obs of this.obstacles) {
         obs.update(dt);
       }
