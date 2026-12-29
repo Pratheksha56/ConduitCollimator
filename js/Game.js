@@ -2,6 +2,7 @@ import { Collimator } from './Collimator.js';
 import { CONFIG } from './config.js';
 import { EnergyToken, TokenType } from './EnergyToken.js';
 import { Environment } from './Environment.js';
+import { HazardSystem } from './HazardSystem.js';
 import { InputManager } from './InputManager.js';
 import { LEVELS } from './levels.js';
 import { Obstacle } from './Obstacle.js';
@@ -48,11 +49,14 @@ export class Game {
     this._targetsEl = document.getElementById('stat-targets');
     this._tokensEl = document.getElementById('stat-tokens');
     this._scoreEl = document.getElementById('stat-score');
+    this._energyEl = document.getElementById('stat-energy');
     this._fpsEl = document.getElementById('stat-fps');
     this.targets = [];
     this.obstacles = [];
     this.tokens = [];
+    this.hazards = new HazardSystem();
     this.score = 0;
+    this.energy = 100;
 
     this._onResize = () => this.renderer.resize();
     this._onLoop = (timestamp) => this._loop(timestamp);
@@ -99,7 +103,18 @@ export class Game {
     this._spawnTargetsForLevel(this.currentLevel.id);
     this._spawnObstaclesForLevel(this.currentLevel.id);
     this._spawnTokensForLevel(this.currentLevel.id);
+    this.hazards.configureForLevel(this.currentLevel.id);
     this.returnToMenu();
+  }
+
+  _updateEnergyHud() {
+    if (!this._energyEl) return;
+    if (this.state === GameState.MENU) {
+      this._energyEl.textContent = '';
+      return;
+    }
+    this._energyEl.textContent = `ENERGY ${Math.max(0, Math.round(this.energy))}%`;
+    this._energyEl.style.color = this.energy <= 30 ? '#f87171' : '#34d399';
   }
 
   _spawnTokensForLevel(levelId) {
@@ -215,14 +230,17 @@ export class Game {
     this.collimator?.reset(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2);
     this.player?.reset(178, CONFIG.logicalHeight / 2);
     this.score = 0;
+    this.energy = 100;
     this._spawnTargetsForLevel(level.id);
     this._spawnObstaclesForLevel(level.id);
     this._spawnTokensForLevel(level.id);
+    this.hazards.configureForLevel(level.id);
     this.ui.setActiveLevel(level);
     this.ui.showScreen(ScreenId.PLAYING);
     this._setState(GameState.RUNNING);
     this._updateTargetsHud();
     this._updateTokensHud();
+    this._updateEnergyHud();
   }
 
   pause() {
@@ -362,12 +380,19 @@ export class Game {
       if (anyCollected) {
         this._updateTokensHud();
       }
+
+      const lost = this.hazards.update(dt, this.player);
+      if (lost > 0) {
+        this.energy = Math.max(0, this.energy - lost);
+        this._updateEnergyHud();
+      }
     }
   }
 
   render() {
     this.renderer.beginFrame();
     this.renderer.drawEnvironment(this.environment);
+    this.hazards.render(this.renderer.ctx);
     this.renderer.drawEntities(this.obstacles);
     this.renderer.drawEntities(this.tokens);
     this.renderer.drawEntities(this.targets);
