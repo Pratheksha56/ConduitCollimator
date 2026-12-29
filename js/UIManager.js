@@ -235,7 +235,16 @@ export class UIManager {
 
     if (this.statusHintEl) {
       if (screenId === ScreenId.PLAYING) {
-        this.statusHintEl.textContent = 'WASD: Move • Mouse: Aim/Drag • Hold Click/F: Fire • Wheel: Width • 1/2/C: Switch Collimator • Esc: Pause';
+        const levelHints = {
+          1: 'LVL 1: Aim with Mouse • Hold Click/F to fire through the opening into AP-1.',
+          2: 'LVL 2: Watch SURGE warnings • Align beams past the moving shutter gate.',
+          3: 'LVL 3: Southward wind pushes tokens! Grab lightweight tokens before they drift off.',
+          4: 'LVL 4: Press 1/2 or Tab to switch between dual collimators.',
+          5: 'LVL 5: Press 1/2/3 or Tab to coordinate all three collimators to the finale!',
+        };
+        this.statusHintEl.textContent =
+          levelHints[this.selectedLevelId] ||
+          'WASD: Move • Mouse: Aim/Drag • Hold Click/F: Fire • Esc: Pause';
       } else if (screenId === ScreenId.PAUSED) {
         this.statusHintEl.textContent = 'Paused • Resume or return to Main Menu';
       } else {
