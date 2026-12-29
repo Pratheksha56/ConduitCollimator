@@ -5,6 +5,7 @@ import { InputManager } from './InputManager.js';
 import { LEVELS } from './levels.js';
 import { PlayerVehicle } from './PlayerVehicle.js';
 import { Renderer } from './Renderer.js';
+import { TargetAperture } from './TargetAperture.js';
 import { ScreenId, UIManager } from './UIManager.js';
 
 export const GameState = Object.freeze({
@@ -42,7 +43,9 @@ export class Game {
     this._fps = 0;
 
     this._stateEl = document.getElementById('stat-state');
+    this._targetsEl = document.getElementById('stat-targets');
     this._fpsEl = document.getElementById('stat-fps');
+    this.targets = [];
 
     this._onResize = () => this.renderer.resize();
     this._onLoop = (timestamp) => this._loop(timestamp);
@@ -86,7 +89,55 @@ export class Game {
     this.addEntity(this.collimator);
     this.player = new PlayerVehicle(178, CONFIG.logicalHeight / 2);
     this.addEntity(this.player);
+    this._spawnTargetsForLevel(this.currentLevel.id);
     this.returnToMenu();
+  }
+
+  _spawnTargetsForLevel(levelId) {
+    this.targets = [];
+    const baseLayouts = {
+      1: [{ x: 1102, y: 360, label: 'AP-1' }],
+      2: [
+        { x: 1102, y: 295, label: 'AP-1' },
+        { x: 1102, y: 425, label: 'AP-2' },
+      ],
+      3: [
+        { x: 640, y: 123, label: 'AP-1' },
+        { x: 1102, y: 360, label: 'AP-2' },
+      ],
+      4: [
+        { x: 640, y: 123, label: 'AP-1' },
+        { x: 640, y: 597, label: 'AP-2' },
+        { x: 1102, y: 360, label: 'AP-3' },
+      ],
+      5: [
+        { x: 1102, y: 265, label: 'AP-1' },
+        { x: 1102, y: 360, label: 'AP-2' },
+        { x: 1102, y: 455, label: 'AP-3' },
+      ],
+      6: [
+        { x: 640, y: 123, label: 'AP-1' },
+        { x: 640, y: 597, label: 'AP-2' },
+        { x: 1102, y: 295, label: 'AP-3' },
+        { x: 1102, y: 425, label: 'AP-4' },
+      ],
+    };
+
+    const layout = baseLayouts[levelId] || baseLayouts[1];
+    for (const def of layout) {
+      this.targets.push(new TargetAperture(def.x, def.y, { label: def.label }));
+    }
+    this._updateTargetsHud();
+  }
+
+  _updateTargetsHud() {
+    if (!this._targetsEl) return;
+    if (this.state === GameState.MENU) {
+      this._targetsEl.textContent = '';
+      return;
+    }
+    const done = this.targets.filter((t) => t.completed).length;
+    this._targetsEl.textContent = `TARGETS ${done}/${this.targets.length}`;
   }
 
   startLevel(levelId) {
@@ -94,9 +145,11 @@ export class Game {
     this.currentLevel = level;
     this.collimator?.reset(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2);
     this.player?.reset(178, CONFIG.logicalHeight / 2);
+    this._spawnTargetsForLevel(level.id);
     this.ui.setActiveLevel(level);
     this.ui.showScreen(ScreenId.PLAYING);
     this._setState(GameState.RUNNING);
+    this._updateTargetsHud();
   }
 
   pause() {
@@ -201,11 +254,24 @@ export class Game {
         entity.update(dt);
       }
     }
+
+    if (this.state === GameState.RUNNING) {
+      let anyCompleted = false;
+      for (const target of this.targets) {
+        if (target.update(dt, this.collimator?.beam)) {
+          anyCompleted = true;
+        }
+      }
+      if (anyCompleted) {
+        this._updateTargetsHud();
+      }
+    }
   }
 
   render() {
     this.renderer.beginFrame();
     this.renderer.drawEnvironment(this.environment);
+    this.renderer.drawEntities(this.targets);
     this.collimator?.render(this.renderer.ctx, this.environment.bounds);
     if (this.player?.visible) {
       this.player.render(this.renderer.ctx);
