@@ -41,10 +41,23 @@ export class HazardSystem {
       this.wind.dirX = 0;
       this.wind.dirY = 1;
       this.wind.force = 210;
+    } else if (levelId >= 5) {
+      // Level 5+: Strong alternating gusts
+      this.wind.dirX = 1;
+      this.wind.dirY = 0.25;
+      this.wind.force = 250;
+      this.wind.cycleDuration = 9.5;
+      this.wind.warningStart = 4.5;
+      this.wind.activeStart = 5.8;
+      this.wind.activeEnd = 9.0;
     } else {
       this.wind.dirX = levelId % 2 === 0 ? -1 : 1;
       this.wind.dirY = 0;
       this.wind.force = 185;
+      this.wind.cycleDuration = 12;
+      this.wind.warningStart = 6.5;
+      this.wind.activeStart = 8.0;
+      this.wind.activeEnd = 11.2;
     }
 
     this.surges = [

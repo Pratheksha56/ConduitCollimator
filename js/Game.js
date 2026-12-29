@@ -77,6 +77,8 @@ export class Game {
           this.setActiveCollimator(0);
         } else if (code === 'Digit2') {
           this.setActiveCollimator(1);
+        } else if (code === 'Digit3') {
+          this.setActiveCollimator(2);
         }
       }
     };
@@ -130,8 +132,15 @@ export class Game {
     this.collimators = [];
     this.activeCollimatorIndex = 0;
 
-    if (levelId >= 4) {
-      // Dual plasma collimators for Level 4+
+    if (levelId >= 5) {
+      // Three independent plasma collimators for the ultimate substation finale
+      this.collimators.push(
+        new Collimator(480, 200),
+        new Collimator(480, 360),
+        new Collimator(480, 520)
+      );
+    } else if (levelId >= 4) {
+      // Dual plasma collimators for Level 4
       this.collimators.push(
         new Collimator(540, 260),
         new Collimator(540, 460)
@@ -232,6 +241,21 @@ export class Game {
     // Additional side barrier on level 4+
     if (levelId >= 4) {
       this.obstacles.push(new Obstacle(410, 220, 24, 140, { kind: 'barrier' }));
+    }
+
+    // Complex conduit dividers & second moving patrol obstacle on level 5+
+    if (levelId >= 5) {
+      this.obstacles.push(
+        new Obstacle(650, 120, 22, 130, { kind: 'divider' }),
+        new Obstacle(650, 470, 22, 130, { kind: 'divider' }),
+        new Obstacle(610, 310, 22, 95, {
+          kind: 'moving',
+          axis: 'x',
+          range: 85,
+          speed: 1.7,
+          phase: 1.2,
+        })
+      );
     }
   }
 
