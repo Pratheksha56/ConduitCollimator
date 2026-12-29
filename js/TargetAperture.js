@@ -32,31 +32,36 @@ export class TargetAperture extends Entity {
   }
 
   /**
-   * Check whether an active PlasmaBeam hits this target aperture opening.
-   * @param {import('./PlasmaBeam.js').PlasmaBeam} beam
+   * Check whether any active PlasmaBeam hits this target aperture opening.
+   * @param {import('./PlasmaBeam.js').PlasmaBeam | Array<import('./PlasmaBeam.js').PlasmaBeam>} beamOrBeams
    * @returns {boolean}
    */
-  checkBeamAlignment(beam) {
-    if (!beam || !beam.isActive || beam.intensity < 0.35 || beam.length <= 0) {
-      return false;
+  checkBeamAlignment(beamOrBeams) {
+    if (!beamOrBeams) return false;
+    const beams = Array.isArray(beamOrBeams) ? beamOrBeams : [beamOrBeams];
+    for (const beam of beams) {
+      if (!beam || !beam.isActive || beam.intensity < 0.35 || beam.length <= 0) {
+        continue;
+      }
+
+      const dx = this.x - beam.originX;
+      const dy = this.y - beam.originY;
+      const cos = Math.cos(beam.angle);
+      const sin = Math.sin(beam.angle);
+
+      const along = dx * cos + dy * sin;
+      if (along < 0 || along > beam.length + this.radius) {
+        continue;
+      }
+
+      const perp = Math.abs(-dx * sin + dy * cos);
+      const effectiveHalfWidth = this.openingHalfHeight + beam.width * 0.35;
+
+      if (perp <= effectiveHalfWidth) {
+        return true;
+      }
     }
-
-    const dx = this.x - beam.originX;
-    const dy = this.y - beam.originY;
-    const cos = Math.cos(beam.angle);
-    const sin = Math.sin(beam.angle);
-
-    // Distance along beam axis
-    const along = dx * cos + dy * sin;
-    if (along < 0 || along > beam.length + this.radius) {
-      return false;
-    }
-
-    // Perpendicular distance from beam centerline
-    const perp = Math.abs(-dx * sin + dy * cos);
-    const effectiveHalfWidth = this.openingHalfHeight + beam.width * 0.35;
-
-    return perp <= effectiveHalfWidth;
+    return false;
   }
 
   /**

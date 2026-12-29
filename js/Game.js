@@ -70,6 +70,14 @@ export class Game {
         } else if (this.state === GameState.PAUSED) {
           this.resume();
         }
+      } else if (this.state === GameState.RUNNING) {
+        if (code === 'Tab' || code === 'KeyC') {
+          this.switchCollimator();
+        } else if (code === 'Digit1') {
+          this.setActiveCollimator(0);
+        } else if (code === 'Digit2') {
+          this.setActiveCollimator(1);
+        }
       }
     };
   }
@@ -80,9 +88,15 @@ export class Game {
     this.input.attach();
     this.input.on('keydown', this._onKeyDown);
     this.input.on('pointerdown', (pointer) => {
-      if (this.state === GameState.RUNNING) {
-        this.collimator?.handlePointerDown(pointer);
+      if (this.state !== GameState.RUNNING) return;
+      // Allow clicking directly on any collimator to switch to it and drag
+      for (let i = 0; i < this.collimators.length; i += 1) {
+        if (this.collimators[i].containsPoint(pointer.x, pointer.y)) {
+          this.setActiveCollimator(i);
+          break;
+        }
       }
+      this.collimator?.handlePointerDown(pointer);
     });
     this.input.on('pointermove', (pointer) => {
       if (this.state === GameState.RUNNING) {
@@ -99,8 +113,10 @@ export class Game {
       }
     });
 
-    this.collimator = new Collimator(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2);
-    this.addEntity(this.collimator);
+    this.collimators = [];
+    this.activeCollimatorIndex = 0;
+    this.collimator = null;
+    this._spawnCollimatorsForLevel(this.currentLevel.id);
     this.player = new PlayerVehicle(178, CONFIG.logicalHeight / 2);
     this.addEntity(this.player);
     this._spawnTargetsForLevel(this.currentLevel.id);
@@ -108,6 +124,34 @@ export class Game {
     this._spawnTokensForLevel(this.currentLevel.id);
     this.hazards.configureForLevel(this.currentLevel.id);
     this.returnToMenu();
+  }
+
+  _spawnCollimatorsForLevel(levelId) {
+    this.collimators = [];
+    this.activeCollimatorIndex = 0;
+
+    if (levelId >= 4) {
+      // Dual plasma collimators for Level 4+
+      this.collimators.push(
+        new Collimator(540, 260),
+        new Collimator(540, 460)
+      );
+    } else {
+      this.collimators.push(new Collimator(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2));
+    }
+
+    this.collimator = this.collimators[0];
+  }
+
+  switchCollimator() {
+    if (this.collimators.length < 2) return;
+    this.setActiveCollimator((this.activeCollimatorIndex + 1) % this.collimators.length);
+  }
+
+  setActiveCollimator(index) {
+    if (index < 0 || index >= this.collimators.length) return;
+    this.activeCollimatorIndex = index;
+    this.collimator = this.collimators[index];
   }
 
   _updateEnergyHud() {
@@ -241,7 +285,7 @@ export class Game {
   startLevel(levelId) {
     const level = LEVELS.find((l) => l.id === levelId) || LEVELS[0];
     this.currentLevel = level;
-    this.collimator?.reset(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2);
+    this._spawnCollimatorsForLevel(level.id);
     this.player?.reset(178, CONFIG.logicalHeight / 2);
     this.score = 0;
     this.energy = 100;
@@ -387,27 +431,30 @@ export class Game {
 
     const obstacleRects = this.obstacles.map((o) => o.getRect());
 
+    for (const col of this.collimators) {
+      col.update(
+        dt,
+        this.state === GameState.RUNNING && col === this.collimator ? this.input : null,
+        this.environment.bounds,
+        this.obstacles
+      );
+    }
+
     for (const entity of this.entities) {
       if (entity === this.player) {
         if (this.state === GameState.RUNNING) {
           entity.update(dt, this.input, this.environment.bounds, obstacleRects);
         }
-      } else if (entity === this.collimator) {
-        entity.update(
-          dt,
-          this.state === GameState.RUNNING ? this.input : null,
-          this.environment.bounds,
-          this.obstacles
-        );
       } else {
         entity.update(dt);
       }
     }
 
     if (this.state === GameState.RUNNING) {
+      const beams = this.collimators.map((c) => c.beam);
       let anyCompleted = false;
       for (const target of this.targets) {
-        if (target.update(dt, this.collimator?.beam)) {
+        if (target.update(dt, beams)) {
           anyCompleted = true;
         }
       }
@@ -454,7 +501,9 @@ export class Game {
     this.renderer.drawEntities(this.obstacles);
     this.renderer.drawEntities(this.tokens);
     this.renderer.drawEntities(this.targets);
-    this.collimator?.render(this.renderer.ctx, this.environment.bounds, this.obstacles);
+    for (const col of this.collimators) {
+      col.render(this.renderer.ctx, this.environment.bounds, this.obstacles);
+    }
     if (this.player?.visible) {
       this.player.render(this.renderer.ctx);
     }
