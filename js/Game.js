@@ -39,6 +39,7 @@ export class Game {
       onResume: () => this.resume(),
       onRestart: () => this.startLevel(this.currentLevel.id),
       onNextLevel: () => this.startNextLevel(),
+      onResetProgress: () => this.resetProgress(),
       onReturnToMenu: () => this.returnToMenu(),
       onPause: () => this.pause(),
     });
@@ -166,6 +167,12 @@ export class Game {
     } catch {
       // Ignore storage errors
     }
+  }
+
+  resetProgress() {
+    this.progress = { completedLevels: [], unlockedMaxLevel: 1, bestScores: {} };
+    this._saveProgress();
+    this.ui.setProgress(this.progress);
   }
 
   _spawnCollimatorsForLevel(levelId) {

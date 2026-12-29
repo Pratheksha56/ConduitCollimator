@@ -71,6 +71,10 @@ export class UIManager {
       this.showScreen(ScreenId.MENU);
     });
 
+    document.getElementById('btn-reset-progress')?.addEventListener('click', () => {
+      this.callbacks.onResetProgress?.();
+    });
+
     document.getElementById('btn-resume')?.addEventListener('click', () => {
       this.callbacks.onResume();
     });
