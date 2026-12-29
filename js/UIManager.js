@@ -6,6 +6,7 @@ export const ScreenId = Object.freeze({
   LEVELS: 'levels',
   PAUSED: 'paused',
   COMPLETE: 'complete',
+  GAMEOVER: 'gameover',
   PLAYING: 'playing',
 });
 
@@ -30,11 +31,13 @@ export class UIManager {
       [ScreenId.LEVELS]: document.getElementById('screen-levels'),
       [ScreenId.PAUSED]: document.getElementById('screen-paused'),
       [ScreenId.COMPLETE]: document.getElementById('screen-complete'),
+      [ScreenId.GAMEOVER]: document.getElementById('screen-gameover'),
     };
 
     this.completeSummaryEl = document.getElementById('complete-summary');
     this.completeStatsEl = document.getElementById('complete-stats');
     this.nextLevelBtn = document.getElementById('btn-next-level');
+    this.gameOverSummaryEl = document.getElementById('gameover-summary');
 
     this.levelGridEl = document.getElementById('level-grid');
     this.hudLevelEl = document.getElementById('stat-level');
@@ -87,6 +90,14 @@ export class UIManager {
     });
 
     document.getElementById('btn-complete-menu')?.addEventListener('click', () => {
+      this.callbacks.onReturnToMenu();
+    });
+
+    document.getElementById('btn-retry-level')?.addEventListener('click', () => {
+      this.callbacks.onRestart();
+    });
+
+    document.getElementById('btn-gameover-menu')?.addEventListener('click', () => {
       this.callbacks.onReturnToMenu();
     });
 
@@ -159,6 +170,13 @@ export class UIManager {
       this.nextLevelBtn.classList.toggle('is-hidden', !hasNextLevel);
     }
     this.showScreen(ScreenId.COMPLETE);
+  }
+
+  showGameOver({ level, score }) {
+    if (this.gameOverSummaryEl) {
+      this.gameOverSummaryEl.textContent = `Sector ${String(level.id).padStart(2, '0')} failed • Final Score: ${score}`;
+    }
+    this.showScreen(ScreenId.GAMEOVER);
   }
 
   showScreen(screenId) {

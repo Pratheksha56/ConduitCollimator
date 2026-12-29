@@ -16,6 +16,7 @@ export const GameState = Object.freeze({
   RUNNING: 'RUNNING',
   PAUSED: 'PAUSED',
   COMPLETE: 'COMPLETE',
+  GAMEOVER: 'GAMEOVER',
 });
 
 export class Game {
@@ -293,6 +294,15 @@ export class Game {
     });
   }
 
+  gameOver() {
+    this._setState(GameState.GAMEOVER);
+    this.collimator?.beam.release();
+    this.ui.showGameOver({
+      level: this.currentLevel,
+      score: this.score,
+    });
+  }
+
   returnToMenu() {
     this._setState(GameState.MENU);
     this.ui.showScreen(ScreenId.MENU);
@@ -426,6 +436,9 @@ export class Game {
       if (lost > 0) {
         this.energy = Math.max(0, this.energy - lost);
         this._updateEnergyHud();
+        if (this.energy <= 0) {
+          this.gameOver();
+        }
       }
     }
   }

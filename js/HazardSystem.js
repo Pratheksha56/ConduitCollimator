@@ -53,18 +53,33 @@ export class HazardSystem {
     ];
 
     if (levelId >= 2) {
-      this.surges.push({
-        x: 560,
-        y: 440,
-        w: 130,
-        h: 76,
-        cycle: 7.2,
-        timer: 2.5,
-        warningStart: 4.0,
-        activeStart: 5.4,
-        activeEnd: 6.8,
-        state: 'idle',
-      });
+      // Alternating surge pattern across the lower and central lanes
+      this.surges.push(
+        {
+          x: 520,
+          y: 440,
+          w: 130,
+          h: 76,
+          cycle: 6.5,
+          timer: 2.2,
+          warningStart: 3.4,
+          activeStart: 4.8,
+          activeEnd: 6.1,
+          state: 'idle',
+        },
+        {
+          x: 520,
+          y: 220,
+          w: 130,
+          h: 76,
+          cycle: 6.5,
+          timer: 4.3,
+          warningStart: 3.4,
+          activeStart: 4.8,
+          activeEnd: 6.1,
+          state: 'idle',
+        }
+      );
     }
 
     if (levelId >= 4) {
