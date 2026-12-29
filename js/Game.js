@@ -53,6 +53,8 @@ export class Game {
     this._targetsEl = document.getElementById('stat-targets');
     this._tokensEl = document.getElementById('stat-tokens');
     this._scoreEl = document.getElementById('stat-score');
+    this._beamEl = document.getElementById('stat-beam');
+    this._hazardsEl = document.getElementById('stat-hazards');
     this._energyEl = document.getElementById('stat-energy');
     this._fpsEl = document.getElementById('stat-fps');
     this.targets = [];
@@ -201,6 +203,38 @@ export class Game {
     const mins = Math.floor(this.levelTime / 60);
     const secs = Math.floor(this.levelTime % 60);
     this._timeEl.textContent = `TIME ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  _updateBeamAndHazardHud() {
+    if (this._beamEl) {
+      if (this.state === GameState.MENU || !this.collimator) {
+        this._beamEl.textContent = '';
+      } else {
+        const deg = Math.round((((this.collimator.angle * 180) / Math.PI) % 360 + 360) % 360);
+        const status = this.collimator.beam.isActive ? 'ON' : 'OFF';
+        const colTag = this.collimators.length > 1 ? `C${this.activeCollimatorIndex + 1} ` : '';
+        this._beamEl.textContent = `BEAM ${colTag}${deg}° ${Math.round(this.collimator.beamWidth)}px [${status}]`;
+      }
+    }
+
+    if (this._hazardsEl) {
+      if (this.state === GameState.MENU) {
+        this._hazardsEl.textContent = '';
+        return;
+      }
+      const tags = [];
+      const anySurgeActive = this.hazards.surges.some((s) => s.state === 'active');
+      const anySurgeWarn = this.hazards.surges.some((s) => s.state === 'warning');
+      if (anySurgeActive) tags.push('SURGE!');
+      else if (anySurgeWarn) tags.push('SURGE WARN');
+
+      if (this.hazards.wind.active) tags.push('WIND!');
+      else if (this.hazards.wind.warning) tags.push('WIND WARN');
+
+      this._hazardsEl.textContent = tags.join(' · ');
+      this._hazardsEl.style.color =
+        anySurgeActive || this.hazards.wind.active ? '#f87171' : '#fbbf24';
+    }
   }
 
   _updateEnergyHud() {
@@ -530,6 +564,7 @@ export class Game {
     if (this.state === GameState.RUNNING) {
       this.levelTime += dt;
       this._updateTimeHud();
+      this._updateBeamAndHazardHud();
       for (const obs of this.obstacles) {
         obs.update(dt);
       }

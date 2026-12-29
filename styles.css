@@ -77,9 +77,21 @@ body {
 #hud-stats {
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 12px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+#stat-beam {
+  color: #7dd3fc;
+  font-size: 0.8rem;
+}
+
+#stat-hazards {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 #stat-level {
