@@ -15,6 +15,7 @@ export const GameState = Object.freeze({
   MENU: 'MENU',
   RUNNING: 'RUNNING',
   PAUSED: 'PAUSED',
+  COMPLETE: 'COMPLETE',
 });
 
 export class Game {
@@ -35,6 +36,7 @@ export class Game {
       onSelectLevel: (levelId) => this.startLevel(levelId),
       onResume: () => this.resume(),
       onRestart: () => this.startLevel(this.currentLevel.id),
+      onNextLevel: () => this.startNextLevel(),
       onReturnToMenu: () => this.returnToMenu(),
       onPause: () => this.pause(),
     });
@@ -118,6 +120,17 @@ export class Game {
   }
 
   _spawnTokensForLevel(levelId) {
+    if (levelId === 1) {
+      // Level 1: Standard energy tokens placed along the basic calibration path
+      this.tokens = [
+        new EnergyToken(310, 360, TokenType.STANDARD),
+        new EnergyToken(480, 260, TokenType.STANDARD),
+        new EnergyToken(480, 460, TokenType.STANDARD),
+      ];
+      this._updateTokensHud();
+      return;
+    }
+
     this.tokens = [
       new EnergyToken(300, 140, TokenType.LIGHTWEIGHT),
       new EnergyToken(300, 580, TokenType.LIGHTWEIGHT),
@@ -255,6 +268,31 @@ export class Game {
     this._setState(GameState.RUNNING);
   }
 
+  startNextLevel() {
+    const nextId = this.currentLevel.id + 1;
+    const exists = LEVELS.some((l) => l.id === nextId);
+    if (exists) {
+      this.startLevel(nextId);
+    } else {
+      this.returnToMenu();
+    }
+  }
+
+  completeLevel() {
+    this._setState(GameState.COMPLETE);
+    this.collimator?.beam.release();
+    const tokensCollected = this.tokens.filter((t) => t.collected).length;
+    const hasNextLevel = LEVELS.some((l) => l.id === this.currentLevel.id + 1);
+    this.ui.showLevelComplete({
+      level: this.currentLevel,
+      score: this.score,
+      tokensCollected,
+      tokensTotal: this.tokens.length,
+      energy: this.energy,
+      hasNextLevel,
+    });
+  }
+
   returnToMenu() {
     this._setState(GameState.MENU);
     this.ui.showScreen(ScreenId.MENU);
@@ -367,6 +405,9 @@ export class Game {
         this.score += 500;
         this._updateTargetsHud();
         this._updateTokensHud();
+        if (this.targets.length > 0 && this.targets.every((t) => t.completed)) {
+          this.completeLevel();
+        }
       }
 
       let anyCollected = false;

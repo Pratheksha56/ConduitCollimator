@@ -5,6 +5,7 @@ export const ScreenId = Object.freeze({
   INSTRUCTIONS: 'instructions',
   LEVELS: 'levels',
   PAUSED: 'paused',
+  COMPLETE: 'complete',
   PLAYING: 'playing',
 });
 
@@ -28,7 +29,12 @@ export class UIManager {
       [ScreenId.INSTRUCTIONS]: document.getElementById('screen-instructions'),
       [ScreenId.LEVELS]: document.getElementById('screen-levels'),
       [ScreenId.PAUSED]: document.getElementById('screen-paused'),
+      [ScreenId.COMPLETE]: document.getElementById('screen-complete'),
     };
+
+    this.completeSummaryEl = document.getElementById('complete-summary');
+    this.completeStatsEl = document.getElementById('complete-stats');
+    this.nextLevelBtn = document.getElementById('btn-next-level');
 
     this.levelGridEl = document.getElementById('level-grid');
     this.hudLevelEl = document.getElementById('stat-level');
@@ -69,6 +75,18 @@ export class UIManager {
     });
 
     document.getElementById('btn-pause-menu')?.addEventListener('click', () => {
+      this.callbacks.onReturnToMenu();
+    });
+
+    this.nextLevelBtn?.addEventListener('click', () => {
+      this.callbacks.onNextLevel?.();
+    });
+
+    document.getElementById('btn-replay-level')?.addEventListener('click', () => {
+      this.callbacks.onRestart();
+    });
+
+    document.getElementById('btn-complete-menu')?.addEventListener('click', () => {
       this.callbacks.onReturnToMenu();
     });
 
@@ -128,6 +146,19 @@ export class UIManager {
     if (this.hudLevelEl) {
       this.hudLevelEl.textContent = `LVL ${String(level.id).padStart(2, '0')} · ${level.name}`;
     }
+  }
+
+  showLevelComplete({ level, score, tokensCollected, tokensTotal, energy, hasNextLevel }) {
+    if (this.completeSummaryEl) {
+      this.completeSummaryEl.textContent = `Sector ${String(level.id).padStart(2, '0')} (${level.name}) energized.`;
+    }
+    if (this.completeStatsEl) {
+      this.completeStatsEl.textContent = `Score: ${score}  •  Tokens: ${tokensCollected}/${tokensTotal}  •  Energy: ${Math.round(energy)}%`;
+    }
+    if (this.nextLevelBtn) {
+      this.nextLevelBtn.classList.toggle('is-hidden', !hasNextLevel);
+    }
+    this.showScreen(ScreenId.COMPLETE);
   }
 
   showScreen(screenId) {
