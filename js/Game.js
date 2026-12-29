@@ -1,16 +1,18 @@
 import { CONFIG } from './config.js';
 import { Entity } from './Entity.js';
 import { InputManager } from './InputManager.js';
+import { LEVELS } from './levels.js';
 import { Renderer } from './Renderer.js';
+import { ScreenId, UIManager } from './UIManager.js';
 
 export const GameState = Object.freeze({
-  READY: 'READY',
+  MENU: 'MENU',
   RUNNING: 'RUNNING',
   PAUSED: 'PAUSED',
 });
 
 /**
- * Placeholder entity to verify the game loop and rendering pipeline in Phase 1.
+ * Placeholder entity to verify the game loop and rendering pipeline.
  */
 class TestBeacon extends Entity {
   constructor(x, y) {
@@ -68,7 +70,17 @@ export class Game {
     this.renderer = new Renderer(canvas);
     this.input = new InputManager(canvas, this.renderer);
     this.entities = [];
-    this.state = GameState.READY;
+    this.state = GameState.MENU;
+    this.currentLevel = LEVELS[0];
+
+    this.ui = new UIManager({
+      onStartGame: (levelId) => this.startLevel(levelId),
+      onSelectLevel: (levelId) => this.startLevel(levelId),
+      onResume: () => this.resume(),
+      onRestart: () => this.startLevel(this.currentLevel.id),
+      onReturnToMenu: () => this.returnToMenu(),
+      onPause: () => this.pause(),
+    });
 
     this._rafId = null;
     this._lastTime = 0;
@@ -82,8 +94,12 @@ export class Game {
     this._onResize = () => this.renderer.resize();
     this._onLoop = (timestamp) => this._loop(timestamp);
     this._onKeyDown = (code) => {
-      if (code === 'Space') {
-        this.togglePause();
+      if (code === 'Space' || code === 'Escape') {
+        if (this.state === GameState.RUNNING) {
+          this.pause();
+        } else if (this.state === GameState.PAUSED) {
+          this.resume();
+        }
       }
     };
   }
@@ -94,10 +110,33 @@ export class Game {
     this.input.attach();
     this.input.on('keydown', this._onKeyDown);
 
-    // Add a centered test beacon to confirm loop & rendering are active
     this.addEntity(new TestBeacon(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2));
+    this.returnToMenu();
+  }
 
+  startLevel(levelId) {
+    const level = LEVELS.find((l) => l.id === levelId) || LEVELS[0];
+    this.currentLevel = level;
+    this.ui.setActiveLevel(level);
+    this.ui.showScreen(ScreenId.PLAYING);
     this._setState(GameState.RUNNING);
+  }
+
+  pause() {
+    if (this.state !== GameState.RUNNING) return;
+    this._setState(GameState.PAUSED);
+    this.ui.showScreen(ScreenId.PAUSED);
+  }
+
+  resume() {
+    if (this.state !== GameState.PAUSED) return;
+    this.ui.showScreen(ScreenId.PLAYING);
+    this._setState(GameState.RUNNING);
+  }
+
+  returnToMenu() {
+    this._setState(GameState.MENU);
+    this.ui.showScreen(ScreenId.MENU);
   }
 
   addEntity(entity) {
@@ -125,14 +164,6 @@ export class Game {
     }
   }
 
-  togglePause() {
-    if (this.state === GameState.RUNNING) {
-      this._setState(GameState.PAUSED);
-    } else if (this.state === GameState.PAUSED) {
-      this._setState(GameState.RUNNING);
-    }
-  }
-
   destroy() {
     this.stop();
     window.removeEventListener('resize', this._onResize);
@@ -154,7 +185,8 @@ export class Game {
 
     this._updateFps(rawDt);
 
-    if (this.state === GameState.RUNNING) {
+    // Keep the ambient background beacon animating on the menu, pause updates only when PAUSED
+    if (this.state === GameState.RUNNING || this.state === GameState.MENU) {
       this.update(dt);
     }
 
@@ -185,7 +217,9 @@ export class Game {
     this.renderer.beginFrame();
     this.renderer.drawGrid();
     this.renderer.drawEntities(this.entities);
-    this.renderer.drawDebugReticle(this.input.pointer);
+    if (this.state === GameState.RUNNING) {
+      this.renderer.drawDebugReticle(this.input.pointer);
+    }
     this.renderer.endFrame();
   }
 }

@@ -1,0 +1,159 @@
+import { LEVELS } from './levels.js';
+
+export const ScreenId = Object.freeze({
+  MENU: 'menu',
+  INSTRUCTIONS: 'instructions',
+  LEVELS: 'levels',
+  PAUSED: 'paused',
+  PLAYING: 'playing',
+});
+
+export class UIManager {
+  /**
+   * @param {object} callbacks
+   * @param {(levelId: number) => void} callbacks.onStartGame
+   * @param {(levelId: number) => void} callbacks.onSelectLevel
+   * @param {() => void} callbacks.onResume
+   * @param {() => void} callbacks.onRestart
+   * @param {() => void} callbacks.onReturnToMenu
+   * @param {() => void} callbacks.onPause
+   */
+  constructor(callbacks) {
+    this.callbacks = callbacks;
+    this.currentScreen = ScreenId.MENU;
+    this.selectedLevelId = LEVELS[0].id;
+
+    this.screens = {
+      [ScreenId.MENU]: document.getElementById('screen-menu'),
+      [ScreenId.INSTRUCTIONS]: document.getElementById('screen-instructions'),
+      [ScreenId.LEVELS]: document.getElementById('screen-levels'),
+      [ScreenId.PAUSED]: document.getElementById('screen-paused'),
+    };
+
+    this.levelGridEl = document.getElementById('level-grid');
+    this.hudLevelEl = document.getElementById('stat-level');
+    this.hudMenuBtn = document.getElementById('btn-hud-menu');
+    this.statusHintEl = document.getElementById('status-hint');
+
+    this._renderLevelCards();
+    this._bindEvents();
+  }
+
+  _bindEvents() {
+    document.getElementById('btn-start')?.addEventListener('click', () => {
+      this.callbacks.onStartGame(this.selectedLevelId);
+    });
+
+    document.getElementById('btn-instructions')?.addEventListener('click', () => {
+      this.showScreen(ScreenId.INSTRUCTIONS);
+    });
+
+    document.getElementById('btn-levels')?.addEventListener('click', () => {
+      this.showScreen(ScreenId.LEVELS);
+    });
+
+    document.getElementById('btn-back-from-instructions')?.addEventListener('click', () => {
+      this.showScreen(ScreenId.MENU);
+    });
+
+    document.getElementById('btn-back-from-levels')?.addEventListener('click', () => {
+      this.showScreen(ScreenId.MENU);
+    });
+
+    document.getElementById('btn-resume')?.addEventListener('click', () => {
+      this.callbacks.onResume();
+    });
+
+    document.getElementById('btn-restart')?.addEventListener('click', () => {
+      this.callbacks.onRestart();
+    });
+
+    document.getElementById('btn-pause-menu')?.addEventListener('click', () => {
+      this.callbacks.onReturnToMenu();
+    });
+
+    this.hudMenuBtn?.addEventListener('click', () => {
+      if (this.currentScreen === ScreenId.PLAYING) {
+        this.callbacks.onPause();
+      } else if (this.currentScreen === ScreenId.PAUSED) {
+        this.callbacks.onResume();
+      }
+    });
+  }
+
+  _renderLevelCards() {
+    if (!this.levelGridEl) return;
+    this.levelGridEl.innerHTML = '';
+
+    for (const level of LEVELS) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'level-card';
+      card.dataset.levelId = String(level.id);
+
+      const difficultyClass = `badge-${level.difficulty.toLowerCase()}`;
+      card.innerHTML = `
+        <div class="level-card-header">
+          <span class="level-number">LVL ${String(level.id).padStart(2, '0')}</span>
+          <span class="level-badge ${difficultyClass}">${level.difficulty}</span>
+        </div>
+        <div class="level-name">${level.name}</div>
+        <p class="level-desc">${level.description}</p>
+      `;
+
+      card.addEventListener('click', () => {
+        this.selectedLevelId = level.id;
+        this._updateActiveLevelCard();
+        this.callbacks.onSelectLevel(level.id);
+      });
+
+      this.levelGridEl.appendChild(card);
+    }
+
+    this._updateActiveLevelCard();
+  }
+
+  _updateActiveLevelCard() {
+    if (!this.levelGridEl) return;
+    const cards = this.levelGridEl.querySelectorAll('.level-card');
+    for (const card of cards) {
+      const isSelected = Number(card.dataset.levelId) === this.selectedLevelId;
+      card.classList.toggle('is-selected', isSelected);
+    }
+  }
+
+  setActiveLevel(level) {
+    this.selectedLevelId = level.id;
+    this._updateActiveLevelCard();
+    if (this.hudLevelEl) {
+      this.hudLevelEl.textContent = `LVL ${String(level.id).padStart(2, '0')} · ${level.name}`;
+    }
+  }
+
+  showScreen(screenId) {
+    this.currentScreen = screenId;
+
+    for (const [id, el] of Object.entries(this.screens)) {
+      if (!el) continue;
+      const isVisible = id === screenId;
+      el.classList.toggle('is-hidden', !isVisible);
+      el.setAttribute('aria-hidden', String(!isVisible));
+    }
+
+    if (this.hudMenuBtn) {
+      const inPlay = screenId === ScreenId.PLAYING || screenId === ScreenId.PAUSED;
+      this.hudMenuBtn.classList.toggle('is-hidden', !inPlay);
+      this.hudMenuBtn.textContent = screenId === ScreenId.PAUSED ? 'Resume' : 'Pause';
+    }
+
+    if (this.statusHintEl) {
+      if (screenId === ScreenId.PLAYING) {
+        this.statusHintEl.textContent = 'Press Space or Esc to Pause';
+      } else if (screenId === ScreenId.PAUSED) {
+        this.statusHintEl.textContent = 'Paused • Resume or return to Main Menu';
+      } else {
+        this.statusHintEl.textContent = 'Conduit Collimator • Select an option to begin';
+      }
+    }
+  }
+}
