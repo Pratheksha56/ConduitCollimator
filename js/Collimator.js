@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { Entity } from './Entity.js';
+import { PlasmaBeam } from './PlasmaBeam.js';
 
 export class Collimator extends Entity {
   /**
@@ -21,6 +22,7 @@ export class Collimator extends Entity {
     this.dragOffsetX = 0;
     this.dragOffsetY = 0;
     this.time = 0;
+    this.beam = new PlasmaBeam({ rayCount: 7, maxLength: this.beamLength });
   }
 
   reset(x, y) {
@@ -30,6 +32,7 @@ export class Collimator extends Entity {
     this.targetAngle = 0;
     this.beamWidth = 24;
     this.isDragging = false;
+    this.beam.release();
   }
 
   setPosition(x, y, bounds) {
@@ -70,6 +73,7 @@ export class Collimator extends Entity {
       return true;
     }
     this.aimAt(pointer.x, pointer.y);
+    this.beam.activate();
     return false;
   }
 
@@ -85,6 +89,7 @@ export class Collimator extends Entity {
 
   handlePointerUp() {
     this.isDragging = false;
+    this.beam.release();
   }
 
   update(dt, input, bounds) {
@@ -101,6 +106,13 @@ export class Collimator extends Entity {
       const widthSpeed = 48;
       if (input.isKeyDown('BracketLeft')) this.adjustBeamWidth(-widthSpeed * dt);
       if (input.isKeyDown('BracketRight')) this.adjustBeamWidth(widthSpeed * dt);
+
+      // Keyboard beam activation with F key (in addition to holding mouse button)
+      if (input.isKeyDown('KeyF')) {
+        this.beam.activate();
+      } else if (!input.pointer.down || this.isDragging) {
+        this.beam.release();
+      }
     }
 
     // Smooth angular interpolation
@@ -112,77 +124,18 @@ export class Collimator extends Entity {
     if (bounds) {
       this.setPosition(this.x, this.y, bounds);
     }
-  }
 
-  /**
-   * Compute beam length clipped to the playfield bounds.
-   */
-  _getClippedBeamLength(bounds) {
-    if (!bounds) return this.beamLength;
-    const cos = Math.cos(this.angle);
-    const sin = Math.sin(this.angle);
-    let maxT = this.beamLength;
-
-    if (cos > 0.0001) {
-      maxT = Math.min(maxT, (bounds.x + bounds.width - this.x) / cos);
-    } else if (cos < -0.0001) {
-      maxT = Math.min(maxT, (bounds.x - this.x) / cos);
-    }
-    if (sin > 0.0001) {
-      maxT = Math.min(maxT, (bounds.y + bounds.height - this.y) / sin);
-    } else if (sin < -0.0001) {
-      maxT = Math.min(maxT, (bounds.y - this.y) / sin);
-    }
-
-    return Math.max(0, maxT);
+    // Sync plasma beam alignment & update particle rays
+    this.beam.sync(this.x, this.y, this.angle, this.beamWidth, this.radius + 6, bounds);
+    this.beam.update(dt);
   }
 
   render(ctx, bounds) {
     ctx.save();
-    this._drawBeam(ctx, bounds);
+    this.beam.sync(this.x, this.y, this.angle, this.beamWidth, this.radius + 6, bounds);
+    this.beam.render(ctx);
     this._drawEmitter(ctx);
     this._drawReadout(ctx);
-    ctx.restore();
-  }
-
-  _drawBeam(ctx, bounds) {
-    const startOffset = this.radius + 6;
-    const length = Math.max(0, this._getClippedBeamLength(bounds) - startOffset);
-    if (length <= 0) return;
-
-    const pulse = 0.85 + Math.sin(this.time * 8) * 0.12;
-    const hw = this.beamWidth * 0.5;
-
-    ctx.save();
-    ctx.translate(this.x, this.y);
-    ctx.rotate(this.angle);
-
-    // Outer plasma glow halo
-    const haloGrad = ctx.createLinearGradient(0, -hw * 1.6, 0, hw * 1.6);
-    haloGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-    haloGrad.addColorStop(0.5, `rgba(56, 189, 248, ${(0.28 * pulse).toFixed(2)})`);
-    haloGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = haloGrad;
-    ctx.fillRect(startOffset, -hw * 1.6, length, this.beamWidth * 1.6);
-
-    // Main collimated plasma body
-    const bodyGrad = ctx.createLinearGradient(0, -hw, 0, hw);
-    bodyGrad.addColorStop(0, 'rgba(14, 165, 233, 0.18)');
-    bodyGrad.addColorStop(0.5, `rgba(186, 230, 253, ${(0.88 * pulse).toFixed(2)})`);
-    bodyGrad.addColorStop(1, 'rgba(14, 165, 233, 0.18)');
-    ctx.fillStyle = bodyGrad;
-    ctx.fillRect(startOffset, -hw, length, this.beamWidth);
-
-    // Flowing energy centerline
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
-    ctx.lineWidth = Math.max(1.5, this.beamWidth * 0.12);
-    ctx.setLineDash([22, 18]);
-    ctx.lineDashOffset = -(this.time * 160);
-    ctx.beginPath();
-    ctx.moveTo(startOffset, 0);
-    ctx.lineTo(startOffset + length, 0);
-    ctx.stroke();
-
     ctx.restore();
   }
 
