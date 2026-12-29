@@ -1,5 +1,6 @@
 import { Collimator } from './Collimator.js';
 import { CONFIG } from './config.js';
+import { EnergyToken, TokenType } from './EnergyToken.js';
 import { Environment } from './Environment.js';
 import { InputManager } from './InputManager.js';
 import { LEVELS } from './levels.js';
@@ -45,9 +46,13 @@ export class Game {
 
     this._stateEl = document.getElementById('stat-state');
     this._targetsEl = document.getElementById('stat-targets');
+    this._tokensEl = document.getElementById('stat-tokens');
+    this._scoreEl = document.getElementById('stat-score');
     this._fpsEl = document.getElementById('stat-fps');
     this.targets = [];
     this.obstacles = [];
+    this.tokens = [];
+    this.score = 0;
 
     this._onResize = () => this.renderer.resize();
     this._onLoop = (timestamp) => this._loop(timestamp);
@@ -93,7 +98,37 @@ export class Game {
     this.addEntity(this.player);
     this._spawnTargetsForLevel(this.currentLevel.id);
     this._spawnObstaclesForLevel(this.currentLevel.id);
+    this._spawnTokensForLevel(this.currentLevel.id);
     this.returnToMenu();
+  }
+
+  _spawnTokensForLevel(levelId) {
+    this.tokens = [
+      new EnergyToken(300, 140, TokenType.LIGHTWEIGHT),
+      new EnergyToken(300, 580, TokenType.LIGHTWEIGHT),
+      new EnergyToken(500, 200, TokenType.STANDARD),
+      new EnergyToken(500, 520, TokenType.STANDARD),
+      new EnergyToken(980, 360, TokenType.CRITICAL),
+    ];
+
+    if (levelId >= 3) {
+      this.tokens.push(new EnergyToken(720, 180, TokenType.CRITICAL));
+    }
+    this._updateTokensHud();
+  }
+
+  _updateTokensHud() {
+    if (this._tokensEl) {
+      if (this.state === GameState.MENU) {
+        this._tokensEl.textContent = '';
+      } else {
+        const collected = this.tokens.filter((t) => t.collected).length;
+        this._tokensEl.textContent = `TOKENS ${collected}/${this.tokens.length}`;
+      }
+    }
+    if (this._scoreEl) {
+      this._scoreEl.textContent = this.state === GameState.MENU ? '' : `SCORE ${this.score}`;
+    }
   }
 
   _spawnObstaclesForLevel(levelId) {
@@ -179,12 +214,15 @@ export class Game {
     this.currentLevel = level;
     this.collimator?.reset(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2);
     this.player?.reset(178, CONFIG.logicalHeight / 2);
+    this.score = 0;
     this._spawnTargetsForLevel(level.id);
     this._spawnObstaclesForLevel(level.id);
+    this._spawnTokensForLevel(level.id);
     this.ui.setActiveLevel(level);
     this.ui.showScreen(ScreenId.PLAYING);
     this._setState(GameState.RUNNING);
     this._updateTargetsHud();
+    this._updateTokensHud();
   }
 
   pause() {
@@ -308,7 +346,21 @@ export class Game {
         }
       }
       if (anyCompleted) {
+        this.score += 500;
         this._updateTargetsHud();
+        this._updateTokensHud();
+      }
+
+      let anyCollected = false;
+      for (const token of this.tokens) {
+        token.update(dt);
+        if (token.checkCollect(this.player)) {
+          this.score += token.value;
+          anyCollected = true;
+        }
+      }
+      if (anyCollected) {
+        this._updateTokensHud();
       }
     }
   }
@@ -317,6 +369,7 @@ export class Game {
     this.renderer.beginFrame();
     this.renderer.drawEnvironment(this.environment);
     this.renderer.drawEntities(this.obstacles);
+    this.renderer.drawEntities(this.tokens);
     this.renderer.drawEntities(this.targets);
     this.collimator?.render(this.renderer.ctx, this.environment.bounds, this.obstacles);
     if (this.player?.visible) {
