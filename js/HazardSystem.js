@@ -5,6 +5,7 @@ export class HazardSystem {
       active: false,
       warning: false,
       dirX: 0,
+      dirY: 0,
       force: 185,
       timer: 0,
       cycleDuration: 12,
@@ -35,7 +36,16 @@ export class HazardSystem {
     this.wind.timer = 0;
     this.wind.active = false;
     this.wind.warning = false;
-    this.wind.dirX = levelId % 2 === 0 ? -1 : 1;
+    if (levelId === 3) {
+      // Level 3: Southward wind gusts pushing player and lightweight tokens down
+      this.wind.dirX = 0;
+      this.wind.dirY = 1;
+      this.wind.force = 210;
+    } else {
+      this.wind.dirX = levelId % 2 === 0 ? -1 : 1;
+      this.wind.dirY = 0;
+      this.wind.force = 185;
+    }
 
     this.surges = [
       {
@@ -141,11 +151,14 @@ export class HazardSystem {
     if (w.active) {
       if (player) {
         player.vx += w.dirX * w.force * dt;
+        player.vy += w.dirY * w.force * dt;
       }
       for (const st of w.streaks) {
         st.x += w.dirX * st.speed * dt;
+        st.y += w.dirY * st.speed * dt;
         if (w.dirX > 0 && st.x > 1280) st.x = -st.len;
         if (w.dirX < 0 && st.x + st.len < 0) st.x = 1280;
+        if (w.dirY > 0 && st.y > 720) st.y = -st.len;
       }
     }
 
@@ -221,7 +234,9 @@ export class HazardSystem {
     const w = this.wind;
     if (!w.warning && !w.active) return;
 
-    const arrow = w.dirX > 0 ? '>>>' : '<<<';
+    const isSouth = w.dirY > 0;
+    const arrow = isSouth ? 'VVV' : w.dirX > 0 ? '>>>' : '<<<';
+    const label = isSouth ? 'SOUTHWARD WIND' : 'WIND GUST';
 
     if (w.warning) {
       const blink = 0.45 + Math.abs(Math.sin(this.time * 10)) * 0.45;
@@ -230,7 +245,7 @@ export class HazardSystem {
       ctx.fillStyle = `rgba(251, 191, 36, ${blink.toFixed(2)})`;
       ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`WIND GUST INCOMING ${arrow}`, 640, 82);
+      ctx.fillText(`${label} INCOMING ${arrow}`, 640, 82);
       return;
     }
 
@@ -240,13 +255,13 @@ export class HazardSystem {
     for (const st of w.streaks) {
       ctx.beginPath();
       ctx.moveTo(st.x, st.y);
-      ctx.lineTo(st.x + st.len * w.dirX, st.y);
+      ctx.lineTo(st.x + st.len * w.dirX, st.y + st.len * w.dirY);
       ctx.stroke();
     }
 
     ctx.fillStyle = 'rgba(186, 230, 253, 0.8)';
     ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`WIND GUST ACTIVE ${arrow}`, 640, 82);
+    ctx.fillText(`${label} ACTIVE ${arrow}`, 640, 82);
   }
 }

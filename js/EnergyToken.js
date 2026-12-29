@@ -47,8 +47,32 @@ export class EnergyToken extends Entity {
     this.label = cfg.label;
 
     this.collected = false;
+    this.lost = false;
     this.collectAnim = 0; // 0..1 pop fade after collection
     this.time = Math.random() * Math.PI * 2;
+  }
+
+  /**
+   * Drift token when wind gusts are active (lightweight and critical tokens move more).
+   * Returns true if the token fell off an unguarded ledge.
+   */
+  applyWind(dirX, dirY, force, dt, bounds) {
+    if (this.collected || this.lost) return false;
+    const mobility =
+      this.type === TokenType.LIGHTWEIGHT
+        ? 0.55
+        : this.type === TokenType.CRITICAL
+          ? 0.4
+          : 0.15;
+    this.x += dirX * force * mobility * dt;
+    this.y += dirY * force * mobility * dt;
+
+    if (bounds && this.y > bounds.y + bounds.height + this.radius) {
+      this.lost = true;
+      this.visible = false;
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -57,7 +81,7 @@ export class EnergyToken extends Entity {
    * @returns {boolean} True on the frame the token is collected.
    */
   checkCollect(player) {
-    if (this.collected || !player) return false;
+    if (this.collected || this.lost || !player) return false;
     const dist = Math.hypot(player.x - this.x, player.y - this.y);
     const pickupRadius = this.radius + Math.max(player.width, player.height) * 0.42;
     if (dist <= pickupRadius) {

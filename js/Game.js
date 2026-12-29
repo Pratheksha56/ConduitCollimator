@@ -421,8 +421,12 @@ export class Game {
       }
 
       let anyCollected = false;
+      const wind = this.hazards.wind;
       for (const token of this.tokens) {
         token.update(dt);
+        if (wind.active) {
+          token.applyWind(wind.dirX, wind.dirY, wind.force, dt, this.environment.bounds);
+        }
         if (token.checkCollect(this.player)) {
           this.score += token.value;
           anyCollected = true;
