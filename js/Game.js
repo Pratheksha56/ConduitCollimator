@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { Environment } from './Environment.js';
 import { InputManager } from './InputManager.js';
 import { LEVELS } from './levels.js';
+import { Obstacle } from './Obstacle.js';
 import { PlayerVehicle } from './PlayerVehicle.js';
 import { Renderer } from './Renderer.js';
 import { TargetAperture } from './TargetAperture.js';
@@ -46,6 +47,7 @@ export class Game {
     this._targetsEl = document.getElementById('stat-targets');
     this._fpsEl = document.getElementById('stat-fps');
     this.targets = [];
+    this.obstacles = [];
 
     this._onResize = () => this.renderer.resize();
     this._onLoop = (timestamp) => this._loop(timestamp);
@@ -90,7 +92,39 @@ export class Game {
     this.player = new PlayerVehicle(178, CONFIG.logicalHeight / 2);
     this.addEntity(this.player);
     this._spawnTargetsForLevel(this.currentLevel.id);
+    this._spawnObstaclesForLevel(this.currentLevel.id);
     this.returnToMenu();
+  }
+
+  _spawnObstaclesForLevel(levelId) {
+    this.obstacles = [];
+
+    // Conduit dividers with a clear narrow central opening at y = 310..410
+    const dividerWall = [
+      new Obstacle(880, 96, 26, 210, { kind: 'divider' }),
+      new Obstacle(880, 414, 26, 210, { kind: 'divider' }),
+    ];
+
+    if (levelId >= 1) {
+      this.obstacles.push(...dividerWall);
+    }
+
+    // Moving shutter gate oscillating across the conduit lane on level 2+
+    if (levelId >= 2) {
+      this.obstacles.push(
+        new Obstacle(770, 315, 22, 90, {
+          kind: 'moving',
+          axis: 'y',
+          range: 120,
+          speed: 1.3 + levelId * 0.15,
+        })
+      );
+    }
+
+    // Additional side barrier on level 4+
+    if (levelId >= 4) {
+      this.obstacles.push(new Obstacle(410, 220, 24, 140, { kind: 'barrier' }));
+    }
   }
 
   _spawnTargetsForLevel(levelId) {
@@ -146,6 +180,7 @@ export class Game {
     this.collimator?.reset(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2);
     this.player?.reset(178, CONFIG.logicalHeight / 2);
     this._spawnTargetsForLevel(level.id);
+    this._spawnObstaclesForLevel(level.id);
     this.ui.setActiveLevel(level);
     this.ui.showScreen(ScreenId.PLAYING);
     this._setState(GameState.RUNNING);
@@ -239,16 +274,26 @@ export class Game {
 
   update(dt) {
     this.environment.update(dt);
+
+    if (this.state === GameState.RUNNING) {
+      for (const obs of this.obstacles) {
+        obs.update(dt);
+      }
+    }
+
+    const obstacleRects = this.obstacles.map((o) => o.getRect());
+
     for (const entity of this.entities) {
       if (entity === this.player) {
         if (this.state === GameState.RUNNING) {
-          entity.update(dt, this.input, this.environment.bounds);
+          entity.update(dt, this.input, this.environment.bounds, obstacleRects);
         }
       } else if (entity === this.collimator) {
         entity.update(
           dt,
           this.state === GameState.RUNNING ? this.input : null,
-          this.environment.bounds
+          this.environment.bounds,
+          this.obstacles
         );
       } else {
         entity.update(dt);
@@ -271,8 +316,9 @@ export class Game {
   render() {
     this.renderer.beginFrame();
     this.renderer.drawEnvironment(this.environment);
+    this.renderer.drawEntities(this.obstacles);
     this.renderer.drawEntities(this.targets);
-    this.collimator?.render(this.renderer.ctx, this.environment.bounds);
+    this.collimator?.render(this.renderer.ctx, this.environment.bounds, this.obstacles);
     if (this.player?.visible) {
       this.player.render(this.renderer.ctx);
     }

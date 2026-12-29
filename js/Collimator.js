@@ -92,7 +92,7 @@ export class Collimator extends Entity {
     this.beam.release();
   }
 
-  update(dt, input, bounds) {
+  update(dt, input, bounds, obstacles = []) {
     if (!this.active) return;
     this.time += dt;
 
@@ -126,13 +126,13 @@ export class Collimator extends Entity {
     }
 
     // Sync plasma beam alignment & update particle rays
-    this.beam.sync(this.x, this.y, this.angle, this.beamWidth, this.radius + 6, bounds);
+    this.beam.sync(this.x, this.y, this.angle, this.beamWidth, this.radius + 6, bounds, obstacles);
     this.beam.update(dt);
   }
 
-  render(ctx, bounds) {
+  render(ctx, bounds, obstacles = []) {
     ctx.save();
-    this.beam.sync(this.x, this.y, this.angle, this.beamWidth, this.radius + 6, bounds);
+    this.beam.sync(this.x, this.y, this.angle, this.beamWidth, this.radius + 6, bounds, obstacles);
     this.beam.render(ctx);
     this._drawEmitter(ctx);
     this._drawReadout(ctx);

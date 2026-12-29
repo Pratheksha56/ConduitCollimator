@@ -47,15 +47,16 @@ export class PlasmaBeam {
   }
 
   /**
-   * Align beam geometry with the collimator and clip to playfield bounds.
+   * Align beam geometry with the collimator and clip to playfield bounds and obstacles.
    * @param {number} x - Emitter center X
    * @param {number} y - Emitter center Y
    * @param {number} angle - Beam direction in radians
    * @param {number} width - Beam width in px
    * @param {number} startOffset - Distance from emitter center to muzzle exit
    * @param {{ x: number, y: number, width: number, height: number }} [bounds]
+   * @param {Array<import('./Obstacle.js').Obstacle>} [obstacles]
    */
-  sync(x, y, angle, width, startOffset, bounds) {
+  sync(x, y, angle, width, startOffset, bounds, obstacles = []) {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     this.originX = x + cos * startOffset;
@@ -74,6 +75,16 @@ export class PlasmaBeam {
         maxT = Math.min(maxT, (bounds.y + bounds.height - this.originY) / sin);
       } else if (sin < -0.0001) {
         maxT = Math.min(maxT, (bounds.y - this.originY) / sin);
+      }
+    }
+
+    // Check ray intersections with solid conduit barriers / moving obstacles
+    if (obstacles && obstacles.length > 0) {
+      for (const obs of obstacles) {
+        const hitT = obs.raycast(this.originX, this.originY, cos, sin, maxT);
+        if (hitT !== null && hitT < maxT) {
+          maxT = hitT;
+        }
       }
     }
 
