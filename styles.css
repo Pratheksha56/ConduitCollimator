@@ -382,6 +382,21 @@ kbd {
   background: rgba(56, 189, 248, 0.14);
 }
 
+.level-card.is-completed {
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.level-card.is-locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.level-card.is-locked:hover {
+  transform: none;
+  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--border-subtle);
+}
+
 .level-card-header {
   display: flex;
   align-items: center;

@@ -25,14 +25,8 @@ export const LEVELS = Object.freeze([
   },
   {
     id: 5,
-    name: 'Harmonic Array',
+    name: 'Ultimate Substation',
     difficulty: 'Hard',
-    description: 'Synchronize multiple collimators into a stable output array.',
-  },
-  {
-    id: 6,
-    name: 'Core Reactor',
-    difficulty: 'Hard',
-    description: 'Complete the full conduit circuit under tight precision limits.',
+    description: 'Coordinate three collimators through patrol gates, wind gusts, and surges.',
   },
 ]);

@@ -60,6 +60,7 @@ export class Game {
     this.hazards = new HazardSystem();
     this.score = 0;
     this.energy = 100;
+    this.progress = this._loadProgress();
 
     this._onResize = () => this.renderer.resize();
     this._onLoop = (timestamp) => this._loop(timestamp);
@@ -125,7 +126,33 @@ export class Game {
     this._spawnObstaclesForLevel(this.currentLevel.id);
     this._spawnTokensForLevel(this.currentLevel.id);
     this.hazards.configureForLevel(this.currentLevel.id);
+    this.ui.setProgress(this.progress);
     this.returnToMenu();
+  }
+
+  _loadProgress() {
+    try {
+      const raw = localStorage.getItem('conduit_collimator_progress');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+          unlockedMaxLevel: Number(parsed.unlockedMaxLevel) || 1,
+          bestScores: parsed.bestScores && typeof parsed.bestScores === 'object' ? parsed.bestScores : {},
+        };
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return { completedLevels: [], unlockedMaxLevel: 1, bestScores: {} };
+  }
+
+  _saveProgress() {
+    try {
+      localStorage.setItem('conduit_collimator_progress', JSON.stringify(this.progress));
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   _spawnCollimatorsForLevel(levelId) {
@@ -313,6 +340,7 @@ export class Game {
     this.player?.reset(178, CONFIG.logicalHeight / 2);
     this.score = 0;
     this.energy = 100;
+    this.progress = this._loadProgress();
     this._spawnTargetsForLevel(level.id);
     this._spawnObstaclesForLevel(level.id);
     this._spawnTokensForLevel(level.id);
@@ -350,6 +378,22 @@ export class Game {
   completeLevel() {
     this._setState(GameState.COMPLETE);
     this.collimator?.beam.release();
+
+    // Record completion & unlock next level (up to 5 playable levels)
+    const id = this.currentLevel.id;
+    if (!this.progress.completedLevels.includes(id)) {
+      this.progress.completedLevels.push(id);
+    }
+    const prevBest = this.progress.bestScores[id] || 0;
+    if (this.score > prevBest) {
+      this.progress.bestScores[id] = this.score;
+    }
+    if (id < LEVELS.length) {
+      this.progress.unlockedMaxLevel = Math.max(this.progress.unlockedMaxLevel, id + 1);
+    }
+    this._saveProgress();
+    this.ui.setProgress(this.progress);
+
     const tokensCollected = this.tokens.filter((t) => t.collected).length;
     const hasNextLevel = LEVELS.some((l) => l.id === this.currentLevel.id + 1);
     this.ui.showLevelComplete({

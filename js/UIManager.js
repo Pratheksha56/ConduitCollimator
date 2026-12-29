@@ -24,6 +24,8 @@ export class UIManager {
     this.callbacks = callbacks;
     this.currentScreen = ScreenId.MENU;
     this.selectedLevelId = LEVELS[0].id;
+    this.completedLevels = new Set();
+    this.unlockedMaxLevel = 1;
 
     this.screens = {
       [ScreenId.MENU]: document.getElementById('screen-menu'),
@@ -110,31 +112,51 @@ export class UIManager {
     });
   }
 
+  setProgress({ completedLevels, unlockedMaxLevel }) {
+    this.completedLevels = new Set(completedLevels);
+    this.unlockedMaxLevel = Math.max(1, unlockedMaxLevel);
+    this._renderLevelCards();
+  }
+
   _renderLevelCards() {
     if (!this.levelGridEl) return;
     this.levelGridEl.innerHTML = '';
 
     for (const level of LEVELS) {
+      const isUnlocked = level.id <= this.unlockedMaxLevel;
+      const isCompleted = this.completedLevels.has(level.id);
+
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'level-card';
+      if (!isUnlocked) card.classList.add('is-locked');
+      if (isCompleted) card.classList.add('is-completed');
       card.dataset.levelId = String(level.id);
+      card.disabled = !isUnlocked;
 
       const difficultyClass = `badge-${level.difficulty.toLowerCase()}`;
+      const statusTag = isCompleted
+        ? 'DONE'
+        : isUnlocked
+          ? level.difficulty
+          : 'LOCKED';
+
       card.innerHTML = `
         <div class="level-card-header">
           <span class="level-number">LVL ${String(level.id).padStart(2, '0')}</span>
-          <span class="level-badge ${difficultyClass}">${level.difficulty}</span>
+          <span class="level-badge ${difficultyClass}">${statusTag}</span>
         </div>
         <div class="level-name">${level.name}</div>
-        <p class="level-desc">${level.description}</p>
+        <p class="level-desc">${isUnlocked ? level.description : 'Complete the previous level to unlock.'}</p>
       `;
 
-      card.addEventListener('click', () => {
-        this.selectedLevelId = level.id;
-        this._updateActiveLevelCard();
-        this.callbacks.onSelectLevel(level.id);
-      });
+      if (isUnlocked) {
+        card.addEventListener('click', () => {
+          this.selectedLevelId = level.id;
+          this._updateActiveLevelCard();
+          this.callbacks.onSelectLevel(level.id);
+        });
+      }
 
       this.levelGridEl.appendChild(card);
     }
