@@ -85,6 +85,10 @@ export class Renderer {
     ctx.strokeRect(1, 1, logicalWidth - 2, logicalHeight - 2);
   }
 
+  drawEnvironment(environment) {
+    environment.render(this.ctx);
+  }
+
   drawEntities(entities) {
     for (const entity of entities) {
       if (entity.visible) {

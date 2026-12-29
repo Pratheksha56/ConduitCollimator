@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { Entity } from './Entity.js';
+import { Environment } from './Environment.js';
 import { InputManager } from './InputManager.js';
 import { LEVELS } from './levels.js';
 import { Renderer } from './Renderer.js';
@@ -68,6 +69,7 @@ export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new Renderer(canvas);
+    this.environment = new Environment();
     this.input = new InputManager(canvas, this.renderer);
     this.entities = [];
     this.state = GameState.MENU;
@@ -208,6 +210,7 @@ export class Game {
   }
 
   update(dt) {
+    this.environment.update(dt);
     for (const entity of this.entities) {
       entity.update(dt);
     }
@@ -215,7 +218,7 @@ export class Game {
 
   render() {
     this.renderer.beginFrame();
-    this.renderer.drawGrid();
+    this.renderer.drawEnvironment(this.environment);
     this.renderer.drawEntities(this.entities);
     if (this.state === GameState.RUNNING) {
       this.renderer.drawDebugReticle(this.input.pointer);
