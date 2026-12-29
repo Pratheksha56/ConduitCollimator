@@ -1,3 +1,4 @@
+import { AudioManager } from './AudioManager.js';
 import { Collimator } from './Collimator.js';
 import { CONFIG } from './config.js';
 import { EnergyToken, TokenType } from './EnergyToken.js';
@@ -61,6 +62,7 @@ export class Game {
     this.obstacles = [];
     this.tokens = [];
     this.hazards = new HazardSystem();
+    this.audio = new AudioManager();
     this.score = 0;
     this.energy = 100;
     this.levelTime = 0;
@@ -94,6 +96,13 @@ export class Game {
     window.addEventListener('resize', this._onResize);
     this.input.attach();
     this.input.on('keydown', this._onKeyDown);
+
+    const audioBtn = document.getElementById('btn-hud-audio');
+    audioBtn?.addEventListener('click', () => {
+      this.audio.startBackground();
+      const muted = this.audio.toggleMute();
+      audioBtn.textContent = muted ? 'Audio: OFF' : 'Audio: ON';
+    });
     this.input.on('pointerdown', (pointer) => {
       if (this.state !== GameState.RUNNING) return;
       // Allow clicking directly on any collimator to switch to it and drag
@@ -396,6 +405,7 @@ export class Game {
     this.ui.setActiveLevel(level);
     this.ui.showScreen(ScreenId.PLAYING);
     this._setState(GameState.RUNNING);
+    this.audio.startBackground();
     this._updateTargetsHud();
     this._updateTokensHud();
     this._updateEnergyHud();
@@ -427,6 +437,7 @@ export class Game {
   completeLevel() {
     this._setState(GameState.COMPLETE);
     this.collimator?.beam.release();
+    this.audio.playLevelComplete();
 
     // Calculate time-based & energy-based performance bonuses
     const parTime = 45 + this.currentLevel.id * 15;
@@ -601,6 +612,7 @@ export class Game {
       }
       if (anyCompleted) {
         this.score += 500;
+        this.audio.playTargetLock();
         this._updateTargetsHud();
         this._updateTokensHud();
         if (this.targets.length > 0 && this.targets.every((t) => t.completed)) {
@@ -617,6 +629,7 @@ export class Game {
         }
         if (token.checkCollect(this.player)) {
           this.score += token.value;
+          this.audio.playTokenCollect(token.type);
           anyCollected = true;
         }
       }
@@ -626,6 +639,7 @@ export class Game {
 
       const lost = this.hazards.update(dt, this.player);
       if (lost > 0) {
+        this.audio.playSurgeHit();
         this.energy = Math.max(0, this.energy - lost);
         this._updateEnergyHud();
         if (this.energy <= 0) {
