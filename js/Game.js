@@ -3,6 +3,7 @@ import { Entity } from './Entity.js';
 import { Environment } from './Environment.js';
 import { InputManager } from './InputManager.js';
 import { LEVELS } from './levels.js';
+import { PlayerVehicle } from './PlayerVehicle.js';
 import { Renderer } from './Renderer.js';
 import { ScreenId, UIManager } from './UIManager.js';
 
@@ -113,12 +114,15 @@ export class Game {
     this.input.on('keydown', this._onKeyDown);
 
     this.addEntity(new TestBeacon(CONFIG.logicalWidth / 2, CONFIG.logicalHeight / 2));
+    this.player = new PlayerVehicle(178, CONFIG.logicalHeight / 2);
+    this.addEntity(this.player);
     this.returnToMenu();
   }
 
   startLevel(levelId) {
     const level = LEVELS.find((l) => l.id === levelId) || LEVELS[0];
     this.currentLevel = level;
+    this.player?.reset(178, CONFIG.logicalHeight / 2);
     this.ui.setActiveLevel(level);
     this.ui.showScreen(ScreenId.PLAYING);
     this._setState(GameState.RUNNING);
@@ -212,7 +216,13 @@ export class Game {
   update(dt) {
     this.environment.update(dt);
     for (const entity of this.entities) {
-      entity.update(dt);
+      if (entity === this.player) {
+        if (this.state === GameState.RUNNING) {
+          entity.update(dt, this.input, this.environment.bounds);
+        }
+      } else {
+        entity.update(dt);
+      }
     }
   }
 
